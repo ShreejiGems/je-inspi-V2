@@ -1,3 +1,4 @@
+import { sendLocalMail } from 'src/shared/local-smtp';
 import { BadRequestException, Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { USER_TYPE, VERIFICATION_TYPE } from '@prisma/client';
 import {
@@ -27,13 +28,13 @@ export class UserService {
   private async sendMail(message: any) {
     const recipients = Array.isArray(message.to) ? message.to : [message.to];
     if (
-      !this.mailgunClient ||
-      !process.env.MAILGUN_DOMAIN ||
+      (!process.env.SMTP_URL && (!this.mailgunClient || !process.env.MAILGUN_DOMAIN)) ||
       !process.env.MAIL_FROM ||
       recipients.some((recipient) => !recipient)
     ) {
       throw new ServiceUnavailableException('JE-Inspi email delivery is not configured');
     }
+    if (process.env.SMTP_URL) return sendLocalMail(message);
     return this.mailgunClient.messages.create(process.env.MAILGUN_DOMAIN, message);
   }
 

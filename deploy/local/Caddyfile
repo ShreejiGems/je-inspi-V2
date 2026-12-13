@@ -1,0 +1,39 @@
+{
+	admin off
+	storage file_system .local/caddy-data
+	auto_https disable_redirects
+	skip_install_trust
+}
+
+(local_site) {
+	bind 127.0.0.1
+	tls internal
+	handle_path /api/* {
+		request_body {
+			max_size 50MiB
+		}
+		reverse_proxy 127.0.0.1:1631
+	}
+	handle {
+		reverse_proxy {args[0]}
+	}
+}
+
+https://shop.localhost:8443 {
+	import local_site 127.0.0.1:4002
+}
+
+https://admin.localhost:8443 {
+	import local_site 127.0.0.1:4001
+}
+
+https://localhost:8444 {
+	bind 127.0.0.1
+	tls internal
+	root * .local/media/public
+	@object path_regexp object ^/([a-f0-9]{64}(?:\.[a-z0-9]{1,12})?)/[^/]+$
+	rewrite @object /{re.object.1}
+	header Content-Security-Policy "default-src 'none'; sandbox"
+	header X-Content-Type-Options nosniff
+	file_server
+}

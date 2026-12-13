@@ -4,12 +4,16 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
 import { S3 } from 'aws-sdk';
 
+import { localUrls, deleteLocal } from './local-media';
+
 @Injectable()
 export class UploadService {
   async getPreSignedUrl(param: { uploadFileDto: UploadFileDto }) {
     const {
       uploadFileDto: { fileName, resourceType },
     } = param;
+
+    if (process.env.LOCAL_MEDIA_ORIGIN) return localUrls(param.uploadFileDto);
 
     const client = new S3Client({
       region: process.env.AWS_REGION,
@@ -45,6 +49,8 @@ export class UploadService {
     const {
       uploadFileDto: { fileName, resourceType },
     } = param;
+
+    if (process.env.LOCAL_MEDIA_ORIGIN) return deleteLocal(param.uploadFileDto);
 
     const s3 = new S3({
       accessKeyId: process.env.AWS_ACCESS_KEY_ID,

@@ -2,6 +2,10 @@
 
 Independent copy of the Shreeji storefront, admin portal, and API, with JE-Inspi naming and a sage, ivory, and forest brand system. The source applications remain in their original sibling folders.
 
+## Run V2 on your own Mac
+
+The [local production guide](deploy/local/README.md) runs the storefront, admin, API, MySQL and uploaded files on one machine. Start here for a fresh V2 checkout. The development notes and historical inventory counts below describe the source workspace.
+
 ## Architecture
 
 | App | Folder | Framework | Local URL |

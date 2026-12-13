@@ -1,3 +1,4 @@
+import { sendLocalMail } from 'src/shared/local-smtp';
 import {
   BadRequestException, CanActivate, ExecutionContext, ForbiddenException,
   HttpException, Injectable, Logger,
@@ -58,7 +59,7 @@ export class PasswordResetService {
   async deliver(email: string) {
     const token = randomBytes(32).toString('hex');
     const link = this.resetUrl(token);
-    if (!process.env.MAILGUN_API_KEY || !process.env.MAILGUN_DOMAIN || !process.env.MAIL_FROM) {
+    if ((!process.env.SMTP_URL && (!process.env.MAILGUN_API_KEY || !process.env.MAILGUN_DOMAIN)) || !process.env.MAIL_FROM) {
       throw new Error('Password reset email is not configured');
     }
     const user = await this.database.prisma.user.findFirst({
@@ -72,12 +73,17 @@ export class PasswordResetService {
       update: { tokenHash, expiresAt: new Date(Date.now() + WINDOW_MS) },
     });
     try {
-      const client = new Mailgun(FormData).client({ username: 'api', key: process.env.MAILGUN_API_KEY });
-      await client.messages.create(process.env.MAILGUN_DOMAIN, {
+      const message = {
         from: process.env.MAIL_FROM, to: [user.email], subject: 'Reset your JE-Inspi password',
         text: `Reset your password using this one-time link (expires in 15 minutes):\n\n${link}\n\nIf you did not request this, you can ignore this email.`,
-        'o:tracking': 'no', 'o:tracking-clicks': 'no', 'o:tracking-opens': 'no',
-      });
+        'o:tracking': 'no' as const, 'o:tracking-clicks': 'no' as const, 'o:tracking-opens': 'no' as const,
+      };
+      if (process.env.SMTP_URL) {
+        await sendLocalMail(message);
+      } else {
+        const client = new Mailgun(FormData).client({ username: 'api', key: process.env.MAILGUN_API_KEY });
+        await client.messages.create(process.env.MAILGUN_DOMAIN, message);
+      }
     } catch {
       await this.database.prisma.passwordResetToken.deleteMany({ where: { userId: user.id, tokenHash } });
       throw new Error('Password reset delivery failed');
