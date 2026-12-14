@@ -140,6 +140,12 @@ export class AuthController {
     return await this.authService.contactUs(contactUsDto);
   }
 
+  @Post('diamond-inquiry/:id')
+  @UseGuards(JwtAuthGuard)
+  async diamondInquiry(@Param('id') id: string, @GetUserSession() session: UserSessionType) {
+    return this.authService.diamondInquiry(id, session.user);
+  }
+
   @Post('custom-inquiry')
   @ApiOperation({ summary: 'Custom inquiry' })
   async customInquiry(@Body() customInquiryDto: CustomInquiryDto) {

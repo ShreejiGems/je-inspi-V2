@@ -2,6 +2,7 @@ import { sendLocalMail } from 'src/shared/local-smtp';
 import {
   BadRequestException,
   Injectable,
+  Logger,
   UnauthorizedException,
   NotFoundException,
   ServiceUnavailableException,
@@ -53,6 +54,7 @@ export class AuthService {
     private wishlistCoreService: WishlistCoreService,
     private customInquiryCoreService: CustomInquiryCoreService,
     private otpCoreService: OtpCoreService,
+    private database: PrismaService,
   ) {
     const mailgun = new Mailgun(FormData);
     this.mailgunClient = process.env.MAILGUN_API_KEY
@@ -409,6 +411,22 @@ export class AuthService {
     return data;
   }
 
+  async diamondInquiry(id: string, user: UserSessionType['user']) {
+    const diamond = await this.database.prisma.diamondProduct.findFirst({
+      where: { id, status: STATUS.ENABLED, isDeleted: false },
+      select: { name: true, sku: true },
+    });
+    if (!diamond) throw new NotFoundException('This diamond is no longer available.');
+    const inquiry = await this.customInquiry({
+      inquiresFor: [diamond.name], description: `Inquiry for Diamond: ${diamond.name} (${diamond.sku})`,
+      title: `Inquiry for ${diamond.name}`, firstName: user.firstName ?? '', lastName: user.lastName ?? '',
+      email: user.email, countryCode: user.countryCode ?? '', mobile: user.mobile ?? '',
+      streetAddress: user.address ?? '', city: user.city ?? '', postalCode: user.postalCode ?? '',
+      country: user.country ?? '',
+    });
+    return { id: inquiry.id };
+  }
+
   async customInquiry(customInquiryDto: CustomInquiryDto) {
     const {
       inquiresFor,
@@ -450,8 +468,6 @@ export class AuthService {
       }),
     };
 
-    const data = await this.sendMail(messageData);
-
     const customInquiry = await this.customInquiryCoreService.create({
       data: {
         inquiresFor,
@@ -471,6 +487,11 @@ export class AuthService {
       },
     });
 
+    try {
+      await this.sendMail(messageData);
+    } catch {
+      Logger.warn('Inquiry ' + customInquiry.id + ' saved without email notification', AuthService.name);
+    }
     return customInquiry;
   }
 

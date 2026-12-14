@@ -1,7 +1,7 @@
 "use client";
 import React, { useState, useEffect } from "react";
 import Image from "next/image";
-import { Button, message, Modal } from "antd";
+import { Button, Modal } from "antd";
 import ShreejiLoader from "../common/loader";
 import { garamond } from "@/src/common/helper";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -11,6 +11,7 @@ import { IoHeartOutline } from "react-icons/io5";
 import Navbar from "../common/navbar";
 import Footer from "../common/footer";
 import { diamondAPI, Diamond } from "@/src/services/diamond.api";
+import { useAuth } from "@/src/contexts/AuthContext";
 import LoginModal from "../auth/LoginModal";
 import { useWishlist } from "@/src/hooks/useWishlist";
 
@@ -22,17 +23,12 @@ const DiamondDetail = () => {
   const [loading, setLoading] = useState(true);
   const [isConfirmModalVisible, setIsConfirmModalVisible] = useState(false);
   const [isSuccessModalVisible, setIsSuccessModalVisible] = useState(false);
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const { isAuthenticated } = useAuth();
+  const [inquiryError, setInquiryError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const { isWishlisting, toggleWishlist } = useWishlist();
 
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
-
-  // Check authentication
-  useEffect(() => {
-    const token = localStorage.getItem("authToken");
-    setIsAuthenticated(!!token);
-  }, []);
 
   // Fetch diamond details
   useEffect(() => {
@@ -57,43 +53,20 @@ const DiamondDetail = () => {
       return;
     }
 
+    if (!diamond || isLoading) return;
     setIsLoading(true);
-
-    if (!diamond) return;
-
+    setInquiryError("");
     try {
-      // Get user data from local storage
-      const userData = JSON.parse(localStorage.getItem("userData") || "{}");
-
-      if (!userData.id) {
-        throw new Error("User information not found. Please login again.");
-      }
-
-      const designRequest = {
-        inquiresFor: [diamond.name],
-        description: `Inquiry for Diamond: ${diamond.name} (${diamond.sku})`,
-        referenceImages: [],
-        referenceLinks: [],
-        title: `Inquiry for ${diamond.name}`,
-        firstName: userData.firstName || "",
-        lastName: userData.lastName || "",
-        email: userData.email || "",
-        countryCode: userData.countryCode || "+91",
-        mobile: userData.mobile || "",
-        streetAddress: userData.address || "",
-        city: userData.city || "",
-        postalCode: userData.postalCode || "",
-        country: userData.country || "India",
-      };
-
-      const response = await diamondAPI.submitDesignRequest(designRequest);
-
-      if (response.success) {
-        message.success("Inquiry submitted successfully");
-        setIsConfirmModalVisible(false);
-      }
+      await diamondAPI.submitDiamondInquiry(diamond.id);
+      setIsConfirmModalVisible(false);
+      setIsSuccessModalVisible(true);
     } catch (error: any) {
-      console.error("Error submitting design inquiry:", error);
+      if (error.response?.status === 401) {
+        setIsConfirmModalVisible(false);
+        setIsLoginModalOpen(true);
+      } else {
+        setInquiryError(error.response?.data?.message || "Unable to submit your inquiry. Please try again.");
+      }
     } finally {
       setIsLoading(false);
     }
@@ -104,14 +77,8 @@ const DiamondDetail = () => {
       setIsLoginModalOpen(true);
       return;
     }
+    setInquiryError("");
     setIsConfirmModalVisible(true);
-  };
-
-  const handleConfirmInquiry = () => {
-    setIsConfirmModalVisible(false);
-    // Here you would make API call to submit inquiry
-    // For now, just show success message
-    setIsSuccessModalVisible(true);
   };
 
   const handleWishlistChange = (isWishlisted: boolean) => {
@@ -551,6 +518,8 @@ const DiamondDetail = () => {
             USD {diamond.price.toLocaleString()}
           </p>
         </div>
+
+        {inquiryError && <p role="alert" className="mt-3 text-red-700">{inquiryError}</p>}
 
         {/* 🔹 Custom Buttons */}
         <div className="flex justify-end gap-3 mt-6">

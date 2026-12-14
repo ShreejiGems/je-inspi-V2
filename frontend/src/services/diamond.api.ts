@@ -190,6 +190,10 @@ export const diamondAPI = {
     return response;
   },
 
+  submitDiamondInquiry: (id: string) => apiHelper.post<{ id: string }>(
+    "/auth/diamond-inquiry/" + encodeURIComponent(id),
+  ),
+
   submitDesignRequest: async (
     data: DesignRequest,
   ): Promise<{ success: boolean; message?: string }> => {
